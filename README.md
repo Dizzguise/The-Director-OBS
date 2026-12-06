@@ -2,6 +2,8 @@
 
 **[Download the Windows x64 installer · 0.5.1](https://github.com/Dizzguise/The-Director-OBS/releases/download/v0.5.1/The-Director-0.5.1-OBS-Windows-x64.msi)** · [SHA-256](https://github.com/Dizzguise/The-Director-OBS/releases/download/v0.5.1/The-Director-0.5.1-OBS-Windows-x64.msi.sha256)
 
+[Maintainer handoff for developers and AI assistants](HANDOFF.md)
+
 The Director helps a solo operator run a live show in OBS. Say “Director, roll the clip” to switch Program to a media scene. When the clip ends, a media rule can return to the shot that was on air. Voice recognition runs locally. The operator can take a shot manually or pause automation from the dock.
 
 | Platform | Availability |
