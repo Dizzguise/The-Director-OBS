@@ -229,12 +229,12 @@ def exercise(root, proc, direct, workflow=None, *, legacy_layout=False):
     print("Verified live DLL origins for bundled Python, CTranslate2, OpenMP and PyAV, and OBS-supplied FFmpeg.", flush=True)
     assert data["connected"] and data["scene"] == "Rehearsal Intro" and "Rehearsal Guest" in data["scenes"]
     assert ("Direct device PCM" if direct else "OBS source PCM") in data["capture_detail"], data
-    devices = get("devices")["devices"]
+    devices = call("devices")["devices"]
     if direct:
         assert devices == []
     else:
         assert len(devices) == 1 and devices[0]["name"] == "Synthetic rehearsal voice", devices
-    hardware = get("microphones")
+    hardware = call("microphones")
     assert "devices" in hardware and "error" not in hardware
     ids = [row["endpoint_id"] for row in hardware["devices"] if row["hostapi"] == "Windows WASAPI"]
     assert len(set(ids)) == len(ids) == len(hardware["devices"])
@@ -243,7 +243,7 @@ def exercise(root, proc, direct, workflow=None, *, legacy_layout=False):
         exercise_program_gates(root, proc, call, status, until)
         return
     if (root / "voice-media-return.only").exists():
-        logs = Path(get("diagnostics")["log_path"]).resolve()
+        logs = Path(call("diagnostics")["log_path"]).resolve()
         assert logs.is_relative_to(root)
         exercise_voice_media_return(root, proc, status, until, logs)
         return
@@ -337,13 +337,13 @@ def exercise_program_gates(root, proc, post, status, until):
 
     (root / "start-emergency-fade").touch()
     until(lambda: (root / "emergency-fade-active").is_file(), 8, "a manual Fade in progress before emergency stop")
-    stopped = post("stop", {})
+    stopped = call("stop", {})
     assert stopped["emergency_latched"] and not stopped["enabled"] and not stopped["emergency_confirmed"], stopped
     until(lambda: (root / "native-emergency-locked").is_file(), 4, "native media lockout during emergency stop")
     assert not status()["emergency_confirmed"] and not (root / "native-emergency-program-settled").exists()
     until(lambda: (s := status())["emergency_confirmed"] and (root / "native-emergency-program-settled").is_file(),
           12, "native emergency acknowledgement after a settled Fade")
-    reset = post("rearm", {"emergency_id": stopped["emergency_id"]})
+    reset = call("rearm", {"emergency_id": stopped["emergency_id"]})
     assert not reset["enabled"] and not reset["emergency_latched"], reset
     until(lambda: not (s := status())["emergency_latched"] and not s["enabled"] and
           (root / "native-emergency-reset").is_file(), 8, "reset acknowledgement while both automation modes remain paused")

@@ -36,7 +36,7 @@ pyav = Path(os.environ["DIRECTOR_PYAV"])
 a = Analysis([str(plugin / "engine" / "worker.py")], pathex=[str(pyav), str(project)], binaries=binaries, datas=assets,
              hiddenimports=["ctranslate2._ext", "tokenizers.tokenizers", "huggingface_hub._snapshot_download"],
              excludes=["tkinter", "sounddevice", "AVFoundation", "sqlite3", "_sqlite3",
-                       "pyexpat", "_elementtree", "_zstd", "compression.zstd"],
+                         "pyexpat", "_elementtree", "_zstd", "compression.zstd", "_lzma"],
              hookspath=[], runtime_hooks=[], noarchive=False)
 # Keep the Python extensions built against OBS. Never ship the wheel's codec stack.
 filtered = []

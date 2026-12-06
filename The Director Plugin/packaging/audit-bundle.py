@@ -78,7 +78,7 @@ for f in paths:
     require(not re.fullmatch(r"(?:msvcp|msvcr|vcruntime|concrt|vccorlib|vcomp)\d.*\.dll", name)
             and name != "ucrtbase.dll" and not name.startswith("api-ms-win-crt-"),
             f"Unexpected Microsoft runtime: {name}")
-    require(name != "sqlite3.dll" and not name.startswith(("_sqlite3.", "pyexpat.", "_elementtree.", "_zstd.")),
+    require(name != "sqlite3.dll" and not name.startswith(("_sqlite3.", "pyexpat.", "_elementtree.", "_zstd.", "_lzma.")),
             f"Unexpected unused database, XML or compression runtime: {name}")
     require(f.suffix.lower() not in {".wav", ".mp4"}
             and name not in {"rehearsal-driver.dll", "synthetic-endpoint.dll", "director-pcm-test.dll", "empty-core.dll"},
