@@ -1,0 +1,9 @@
+{
+  "id": "io.github.dizzguise.the-director",
+  "name": "the-director",
+  "display_name": "The Director",
+  "version": "0.5.1",
+  "os_arch": "windows-x64",
+  "description": "Switch OBS scenes with custom voice cues and automatic media returns.",
+  "long_description": "Map a spoken phrase to an OBS scene and choose where to go when a clip finishes. Voice cues run locally using a direct microphone or an OBS audio source."
+}

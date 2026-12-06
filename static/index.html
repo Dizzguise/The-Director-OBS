@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>The Director · OBS Control</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><div><p class="eyebrow">VOICE → SCENE</p><h1>The Director</h1></div></div>
+      <span id="connection" class="badge">Connecting</span>
+    </header>
+
+    <section class="panel control-panel" aria-label="Director controls">
+      <div class="control-heading"><div><h2>Voice switching</h2><p id="enabled-description">Checking controller…</p></div><button id="enable" type="button" class="primary" disabled>Enable</button></div>
+      <button id="stop" type="button" class="emergency">■ Emergency stop</button>
+      <p class="hint">Immediately disables automatic scene switching. <span id="hotkey-status" role="status">Checking emergency hotkey availability…</span></p>
+    </section>
+
+    <section class="panel" aria-label="Live status">
+      <div class="section-heading"><h2>OBS Program</h2><span id="latency" class="subtle">— ms</span></div>
+      <p id="scene" class="scene">Waiting for OBS</p>
+      <div class="status-row"><span>Speech model</span><span id="model-status">—</span></div>
+      <div class="status-row"><span>Audio source</span><span id="source-status">—</span></div>
+      <p class="field-help" id="capture-detail" hidden></p>
+      <div id="mic-permission" hidden>
+        <button id="allow-microphone" type="button" class="secondary small">Allow microphone access</button>
+        <p id="permission-result" class="field-help" role="status"></p>
+      </div>
+      <div class="status-row"><span>Manual override</span><span id="override-status">—</span></div>
+      <div class="event"><span class="eyebrow">LAST EVENT</span><p id="last-event">No events yet.</p></div>
+      <div class="event"><span class="eyebrow">LAST HEARD · MEMORY ONLY</span><p id="transcript">No speech recognized yet.</p></div>
+      <p id="controller-error" class="error" role="status" hidden></p>
+      <p id="hotkey-error" class="error" role="status" hidden></p>
+    </section>
+
+    <details id="diagnostics" class="panel">
+      <summary>Voice diagnostics</summary>
+      <p id="capture-phase" class="field-help"></p>
+      <pre id="debug-log" tabindex="0" aria-label="Recent diagnostic events">Checking events…</pre>
+      <button id="copy-log" class="secondary small" type="button">Copy recent events</button>
+      <span id="copy-state" class="field-help" role="status"></span>
+      <p id="log-file" class="field-help"></p>
+    </details>
+    <details id="settings" class="panel" open>
+      <summary id="settings-toggle">Settings <span id="save-state" class="subtle" role="status">Loading settings</span></summary>
+    <form id="config-form">
+      <div class="section-heading"><div><h2>Voice triggers</h2><p class="subtle">Match a spoken phrase to an OBS scene.</p></div><button id="add-mapping" type="button" class="secondary small">+ Add</button></div>
+      <div id="mappings" class="mappings"></div>
+      <p id="scene-list-state" class="field-help" role="status"></p>
+      <p id="command-example" class="field-help"></p>
+      <p id="empty-mappings" class="empty" hidden>No triggers yet. Add your first phrase.</p>
+      <fieldset class="settings"><legend>Listening</legend>
+        <label class="wake-toggle"><input id="require-wake-phrase" name="require_wake_phrase" type="checkbox" checked aria-describedby="wake-help">Require wake phrase</label>
+        <label for="wake-phrase">Wake phrase<input id="wake-phrase" name="wake_phrase" type="text" maxlength="80" required autocomplete="off" value="director" aria-describedby="wake-help"></label>
+        <p id="wake-help" class="field-help">Say the wake phrase followed by the exact trigger.</p>
+        <label for="capture-mode">Capture method<select id="capture-mode"><option value="device">Direct microphone</option><option value="obs">OBS source audio</option></select></label>
+        <p id="capture-help" class="field-help"></p>
+        <label for="input-device"><span id="device-label">Microphone</span><select id="input-device" name="input_device" aria-describedby="device-state"><option value="">Choose a microphone</option></select></label>
+        <p id="device-state" class="field-help" role="status">Checking microphones.</p>
+        <button id="clear-input" class="secondary small" type="button" hidden>Clear saved input</button>
+        <label for="input-channel">Input channel <span class="unit">starts at 1</span><input id="input-channel" name="input_channel" type="number" min="1" max="64" step="1" value="1" required disabled aria-describedby="channel-help"></label>
+        <p id="channel-help" class="field-help">Select the channel carrying your voice, such as 1 for the first channel. Saving a different device or channel stops automatic switching.</p>
+      </fieldset>
+      <fieldset class="settings"><legend>Speech confidence</legend>
+        <div class="setting-pair">
+          <label for="min-logprob">Minimum average log probability<input id="min-logprob" name="min_avg_logprob" type="number" min="-5" max="0" step="any" value="-0.8" required aria-describedby="logprob-help"></label>
+          <label for="max-no-speech">Maximum no-speech probability<input id="max-no-speech" name="max_no_speech_prob" type="number" min="0" max="1" step="any" value="0.5" required aria-describedby="no-speech-help"></label>
+        </div>
+        <p id="logprob-help" class="field-help">Recognition below the minimum is ignored. Values closer to 0 require higher confidence; default −0.8.</p>
+        <p id="no-speech-help" class="field-help">Recognition above this no-speech probability is ignored. Lower values reject possible silence more strictly; default 0.5.</p>
+      </fieldset>
+      <fieldset class="timing"><legend>Timing</legend><label>Cooldown <span class="unit">seconds</span><input id="cooldown" name="cooldown_seconds" type="number" min="0" max="120" step="0.1" required></label><label>Manual override <span class="unit">seconds</span><input id="override" name="override_seconds" type="number" min="0" max="3600" step="0.1" required></label></fieldset>
+      <div class="save-row"><button id="save" type="submit" class="primary" disabled>Save settings</button></div>
+    </form>
+    </details>
+    <details id="cue-check" class="panel">
+      <summary>Check a voice cue</summary>
+      <p id="cue-check-help" class="field-help">Type what you would say to check your saved triggers while keeping the current program scene.</p>
+      <form id="cue-check-form">
+        <label for="cue-check-phrase">Phrase<input id="cue-check-phrase" type="text" required maxlength="500" autocomplete="off" aria-describedby="cue-check-help"></label>
+        <button id="cue-check-submit" class="secondary small" type="submit">Check phrase</button>
+        <p id="cue-check-result" class="field-help" role="status"></p>
+      </form>
+    </details>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <footer>THE DIRECTOR <span>Local control · OBS Studio</span></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "CCCL-LICENSE.txt": {
+    "sha256": "01b767dcd7d36f42efb608076741cf83f154a995e198028cb698aadc3a43b63b",
+    "source": "https://raw.githubusercontent.com/NVIDIA/cccl/b5fe509fd11a925f90d6495176707cc1184eed9d/LICENSE"
+  },
+  "CPU-features-LICENSE.txt": {
+    "sha256": "af272c1b4dd08dd61d43e001d3134119d03ca7a2b057a64f7355fdf27fbea3dd",
+    "source": "https://raw.githubusercontent.com/google/cpu_features/8a494eb1e158ec2050e5f699a504fbc9b896a43b/LICENSE"
+  },
+  "CTranslate2-LICENSE.txt": {
+    "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+    "source": "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.9.1/LICENSE"
+  },
+  "CUTLASS-LICENSE.txt": {
+    "sha256": "6fc6ad419e4d26571a14c7c4d26b65345865c20dd8686ddcf5e8673f54d3d233",
+    "source": "https://raw.githubusercontent.com/NVIDIA/cutlass/bbe579a9e3beb6ea6626d9227ec32d0dae119a49/LICENSE.txt"
+  },
+  "FlatBuffers-LICENSE.txt": {
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "source": "https://raw.githubusercontent.com/google/flatbuffers/v25.12.19/LICENSE"
+  },
+  "Intel-OpenMP-LICENSE.txt": {
+    "member": "license.txt",
+    "sha256": "6c00ae54b2a610ea009e0f5c5d3aa79023eb694c7fb72857654c53c6e99d7c97",
+    "source": "https://www.nuget.org/packages/intelopenmp.redist.win/2025.3.0.640"
+  },
+  "Intel-OpenMP-THIRD-PARTY.txt": {
+    "member": "share/doc/compiler/licensing/openmp/third-party-programs.txt",
+    "sha256": "f8ce918fe7311ce279e68380a2e233f8a42b1cd3dda8f4c48d6de97a0255c1d7",
+    "source": "https://www.nuget.org/packages/intelopenmp.redist.win/2025.3.0.640"
+  },
+  "Intel-oneTBB-referenced-notice.txt": {
+    "member": "share/doc/tbb/licensing/third-party-programs.txt",
+    "sha256": "1f6de0bd498c04c9283c6306379e2db2492e1c4e7d2b248c8de0e8fe9124cd03",
+    "source": "https://www.nuget.org/packages/inteltbb.redist.win/2022.3.0.380"
+  },
+  "Silero-VAD-LICENSE.txt": {
+    "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+    "source": "https://raw.githubusercontent.com/snakers4/silero-vad/fba061dc5559f696e62171e9a0741782b0fdc23c/LICENSE"
+  },
+  "oneDNN-LICENSE.txt": {
+    "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f",
+    "source": "https://raw.githubusercontent.com/oneapi-src/oneDNN/v3.1.1/LICENSE"
+  },
+  "oneDNN-THIRD-PARTY.txt": {
+    "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e",
+    "source": "https://raw.githubusercontent.com/oneapi-src/oneDNN/v3.1.1/THIRD-PARTY-PROGRAMS"
+  },
+  "ruy-LICENSE.txt": {
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "source": "https://raw.githubusercontent.com/google/ruy/363f252289fb7a1fba1703d99196524698cb884d/LICENSE"
+  },
+  "small.en-model-card.md": {
+    "sha256": "c87ff776137c2ecb30ee3b324b4cf5f38abf9423464613641ee45430bf580851",
+    "source": "https://huggingface.co/Systran/faster-whisper-small.en/raw/d1d751a5f8271d482d14ca55d9e2deeebbae577f/README.md"
+  },
+  "spdlog-LICENSE.txt": {
+    "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+    "source": "https://raw.githubusercontent.com/gabime/spdlog/76fb40d95455f249bd70824ecfcae7a8f0930fa3/LICENSE"
+  },
+  "tiny.en-model-card.md": {
+    "sha256": "1b7816626bf0548e4b71a467f4112b4592924bc818e3117f19aefcc50ce4b6aa",
+    "source": "https://huggingface.co/Systran/faster-whisper-tiny.en/raw/0d3d19a32d3338f10357c0889762bd8d64bbdeba/README.md"
+  },
+  "tokenizers-LICENSE.txt": {
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "source": "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE"
+  }
+}

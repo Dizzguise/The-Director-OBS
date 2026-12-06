@@ -1,0 +1,88 @@
+name: Windows checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      installer_sha256:
+        description: SHA-256 of the 0.5.1 release MSI to install on a clean runner
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.10'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python -m unittest discover -s tests
+
+  installed-package:
+    if: github.event_name == 'workflow_dispatch'
+    needs: tests
+    runs-on: windows-2022
+    steps:
+      - name: Install the Microsoft x64 runtime prerequisite
+        shell: pwsh
+        run: |
+          $redist = Join-Path $env:RUNNER_TEMP 'vc_redist.x64.exe'
+          Invoke-WebRequest 'https://aka.ms/vc14/vc_redist.x64.exe' -OutFile $redist
+          $signature = Get-AuthenticodeSignature -FilePath $redist
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'Microsoft runtime publisher validation failed.' }
+          $install = Start-Process $redist -ArgumentList '/install /quiet /norestart' -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -notin 0,1638,3010) { throw "Runtime setup returned $($install.ExitCode)." }
+      - name: Prepare the supported OBS host
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'obs.zip'
+          $obs = Join-Path $env:ProgramFiles 'obs-studio'
+          Invoke-WebRequest 'https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64.zip' -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '18a68c325adbda6f6082d5281021a8d1e35a6432842800618e8690b71925c107') { throw 'OBS checksum mismatch.' }
+          New-Item -ItemType Directory -Force -Path $obs | Out-Null
+          tar.exe -xf $archive -C $obs
+          if ($LASTEXITCODE -ne 0) { throw 'OBS extraction failed.' }
+      - name: Verify installation and removal of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: ${{ inputs.installer_sha256 }}
+        shell: pwsh
+        run: |
+          $name = 'The-Director-0.5.1-OBS-Windows-x64.msi'
+          $installer = Join-Path $env:RUNNER_TEMP $name
+          if ($env:EXPECTED_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Expected an SHA-256 digest.' }
+          gh release download v0.5.1 --repo $env:GITHUB_REPOSITORY --pattern $name --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $installer).Hash -ne $env:EXPECTED_SHA256) { throw 'Release download failed verification.' }
+          function Invoke-Msi([string]$operation) {
+              $process = Start-Process msiexec.exe -ArgumentList "$operation `"$installer`" /qn /norestart" -WindowStyle Hidden -Wait -PassThru
+              if ($process.ExitCode -notin 0,3010) { throw "Windows Installer returned $($process.ExitCode)." }
+          }
+          $obs = Join-Path $env:ProgramFiles 'obs-studio'
+          $plugin = Join-Path $obs 'obs-plugins/64bit/the-director.dll'
+          $engine = Join-Path $obs 'data/obs-plugins/the-director/engine/director-engine.exe'
+          Invoke-Msi '/i'
+          try {
+              foreach ($file in @($plugin,$engine)) {
+                  if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw 'An expected installed binary is missing.' }
+                  $acl = Get-Acl -LiteralPath $file
+                  $rules = $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
+                  foreach ($rule in $rules) {
+                      if ($rule.IdentityReference.Value -in 'S-1-1-0','S-1-5-11','S-1-5-32-545' -and
+                          $rule.AccessControlType -eq 'Allow' -and
+                          ($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::WriteData)) {
+                          throw 'An installed executable allows standard-user writes.'
+                      }
+                  }
+              }
+          } finally { Invoke-Msi '/x' }
+          if ((Test-Path $plugin) -or (Test-Path $engine)) { throw 'Removal left installed binaries.' }

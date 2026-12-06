@@ -1,0 +1,17 @@
+.venv/
+.build-venv/
+__pycache__/
+*.pyc
+config.json
+voice-debug.log*
+.pytest_cache/
+.models/
+.clip-preservation/
+build/
+dist/
+*.dll
+*.exe
+*.msi
+*.log
+*.log.*
+*.zip
