@@ -4,7 +4,7 @@
 
 [Maintainer handoff for developers and AI assistants](HANDOFF.md)
 
-The Director helps a solo operator run a live show in OBS. Say “Director, roll the clip” to switch Program to a media scene. When the clip ends, a media rule can return to the shot that was on air. Voice recognition runs locally. The operator can take a shot manually or pause automation from the dock.
+A real-time voice-driven software control system, developed for live production environments. The Director explores how natural-language instructions can operate complex applications without interrupting the user’s primary activity. Implemented within OBS Studio, it demonstrates the practical integration of intelligent systems, application interfaces and real-time workflows.
 
 | Platform | Availability |
 | --- | --- |
