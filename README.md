@@ -6,7 +6,7 @@
 
 > “Jamie, pull that up.”
 
-Think of the Joe Rogan meme, except you’re streaming solo. You’re halfway through a story, both hands on a guitar, and you want viewers to see a close-up. Say “Director, close up” and keep playing.
+You’re halfway through a story, both hands on a guitar, and you want viewers to see a close-up. Say “Director, close up” and keep playing.
 
 The Director is a hands-free plugin for OBS Studio. You choose which spoken cues switch to which scenes. You can also have OBS return to your camera when a clip ends. Speech recognition runs on your computer.
 
