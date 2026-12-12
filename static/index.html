@@ -38,6 +38,11 @@
       <p id="hotkey-error" class="error" role="status" hidden></p>
     </section>
 
+    <details class="panel">
+      <summary>Test your microphone and scene switch</summary>
+      <p class="field-help">Rehearse off air. Start on a different scene, enable voice switching, wait for quiet, then say your cue. Compare Last heard with the words you saved.</p>
+      <p class="field-help">Watch OBS Program for the actual switch. If the words match but the scene stays put, check Last event, Manual override and Voice diagnostics. Check a voice cue only tests the text.</p>
+    </details>
     <details id="diagnostics" class="panel">
       <summary>Voice diagnostics</summary>
       <p id="capture-phase" class="field-help"></p>
@@ -64,7 +69,7 @@
         <p id="device-state" class="field-help" role="status">Checking microphones.</p>
         <button id="clear-input" class="secondary small" type="button" hidden>Clear saved input</button>
         <label for="input-channel">Input channel <span class="unit">starts at 1</span><input id="input-channel" name="input_channel" type="number" min="1" max="64" step="1" value="1" required disabled aria-describedby="channel-help"></label>
-        <p id="channel-help" class="field-help">Select the channel carrying your voice, such as 1 for the first channel. Saving a different device or channel stops automatic switching.</p>
+        <p id="channel-help" class="field-help">Select the channel carrying your voice, such as 1 for the first channel. Changing inputs pauses voice switching. If it was enabled, it resumes once the new input is ready within five seconds.</p>
       </fieldset>
       <fieldset class="settings"><legend>Speech confidence</legend>
         <div class="setting-pair">

@@ -1,6 +1,6 @@
 # The Director maintainer handoff
 
-This repository contains the source for the Windows x64 OBS plugin. The [v0.5.1 tag](https://github.com/Dizzguise/The-Director-OBS/tree/v0.5.1) corresponds to the published MSI. The [project README](README.md) has the download, checksum and build prerequisites. The supported host for this release is OBS Studio 33.0.3 with Browser and the separately installed Microsoft Visual C++ v14 x64 runtime. The MSI is unsigned. macOS and Linux are in development and testing.
+This repository contains the source for the Windows x64 OBS plugin. The [v0.5.2 tag](https://github.com/Dizzguise/The-Director-OBS/tree/v0.5.2) corresponds to the published MSI. The [project README](README.md) has the download, checksum and build prerequisites. The supported host for this release is OBS Studio 33.0.3 with Browser and the separately installed Microsoft Visual C++ v14 x64 runtime. The MSI is unsigned. macOS and Linux are in development and testing.
 
 ## Trace a cue through the plugin
 

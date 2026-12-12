@@ -31,6 +31,14 @@ def require(ok, explanation):
         raise SystemExit(explanation)
 
 
+def check_settings(path):
+    name = path.name.lower()
+    model_configs = {runtime / "models" / model / "config.json" for model in ("small.en", "tiny.en")}
+    require(not name.startswith("voice-debug.log") and name != "config.tmp"
+            and (name != "config.json" or path in model_configs),
+            f"Unexpected local settings or log in package: {path}")
+
+
 def contains_build_path(path, labels):
     overlap = max(map(len, labels)) - 1
     tail = b""
@@ -70,6 +78,7 @@ private_labels = {
     for encoding in ("utf-8", "utf-16-le")
 }
 for f in paths:
+    check_settings(f)
     name = f.name.lower()
     require("__pycache__" not in f.parts and f.suffix.lower() not in {".pyc", ".pyo"},
             f"Unexpected loose bytecode: {f.relative_to(stage)}")

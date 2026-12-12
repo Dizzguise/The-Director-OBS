@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 config.json
+config.tmp
 voice-debug.log*
 .pytest_cache/
 .models/

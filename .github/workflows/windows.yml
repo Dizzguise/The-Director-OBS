@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       installer_sha256:
-        description: SHA-256 of the 0.5.1 release MSI to install on a clean runner
+        description: SHA-256 of the 0.5.2 release MSI to install on a clean runner
         required: true
         type: string
 
@@ -58,10 +58,10 @@ jobs:
           EXPECTED_SHA256: ${{ inputs.installer_sha256 }}
         shell: pwsh
         run: |
-          $name = 'The-Director-0.5.1-OBS-Windows-x64.msi'
+          $name = 'The-Director-0.5.2-OBS-Windows-x64.msi'
           $installer = Join-Path $env:RUNNER_TEMP $name
           if ($env:EXPECTED_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Expected an SHA-256 digest.' }
-          gh release download v0.5.1 --repo $env:GITHUB_REPOSITORY --pattern $name --dir $env:RUNNER_TEMP
+          gh release download v0.5.2 --repo $env:GITHUB_REPOSITORY --pattern $name --dir $env:RUNNER_TEMP
           if ($LASTEXITCODE -ne 0 -or (Get-FileHash $installer).Hash -ne $env:EXPECTED_SHA256) { throw 'Release download failed verification.' }
           function Invoke-Msi([string]$operation) {
               $process = Start-Process msiexec.exe -ArgumentList "$operation `"$installer`" /qn /norestart" -WindowStyle Hidden -Wait -PassThru

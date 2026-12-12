@@ -9,7 +9,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from director import ConfigStore, Controller, create_dock_server, make_handler
+import numpy as np
+
+from director import AudioEngine, ConfigStore, Controller, create_dock_server, make_handler
+
+
+class EndOfAudio(Exception):
+    """End a scripted capture without opening a microphone."""
 
 
 class HTTPIntegrationTests(unittest.TestCase):
@@ -432,7 +438,7 @@ class HTTPIntegrationTests(unittest.TestCase):
                 self.assertEqual(status, 400)
                 self.assertFalse(self.controller.enabled)
 
-    def test_source_change_disables_and_invalidates_audio_until_new_source_is_ready(self):
+    def change_channel_while_enabled(self):
         self.ready_controller()
         self.controller.obs = Mock()
         self.controller.store.data["mappings"] = [{"phrase": "camera", "scene": "Camera"}]
@@ -451,14 +457,63 @@ class HTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(ConfigStore(self.config_path).data["input_device"], new_source)
         status, _, _ = self.request("POST", "/api/enabled", self.enable_payload())
         self.assertEqual(status, 400)
-        # Even after the new source is opened and enabled, old recognition is invalid.
-        self.controller.source_status = "Ready"
-        self.controller.model_status = "Listening"
-        status, _, _ = self.request("POST", "/api/enabled", self.enable_payload())
-        self.assertEqual(status, 200)
+        return new_source, generation
+
+    def capture_new_channel(self, source, *, healthy=True):
+        engine = AudioEngine(self.controller, "unused", "cpu", "int8", threshold=0.05)
+        # Silent PCM can establish capture readiness without creating a cue.
+        block = np.zeros((engine.FRAME, 2), dtype=np.float32)
+        stream = Mock(route="Test audio", rate=16000, name=source["name"],
+                      selected_channel=source["channel"], read_available=0)
+        stream.read.side_effect = [(block, not healthy), EndOfAudio()]
+        with self.assertRaises(EndOfAudio):
+            engine.capture(stream, source, np, self.controller.audio_epoch)
+
+    def test_channel_change_resumes_on_first_healthy_pcm_and_invalidates_old_audio(self):
+        new_source, generation = self.change_channel_while_enabled()
+        self.capture_new_channel(new_source, healthy=False)
+        self.assertFalse(self.controller.enabled)
+        self.capture_new_channel(new_source)
+        state = json.loads(self.request("GET", "/api/status")[2])
+        self.assertTrue(state["enabled"])
+        self.assertEqual(state["source_status"], "Ready")
+        self.assertEqual(state["model_status"], "Listening")
         with patch("director.time.monotonic", return_value=100):
             self.controller.process("director camera", generation, 99)
         self.controller.obs.send_request.assert_not_called()
+
+    def test_late_audio_cannot_resume_switching(self):
+        new_source, _ = self.change_channel_while_enabled()
+        self.assertTrue(self.controller.status()["resuming"])
+        with patch("director.time.monotonic", return_value=self.controller.resume_until + 1):
+            self.capture_new_channel(new_source)
+        self.assertFalse(self.controller.status()["resuming"])
+        self.assertFalse(self.controller.enabled)
+
+    def test_manual_disable_cancels_channel_change_resume(self):
+        new_source, _ = self.change_channel_while_enabled()
+        self.assertEqual(self.request("POST", "/api/enabled", {"enabled": False})[0], 200)
+        self.capture_new_channel(new_source)
+        self.assertEqual(self.controller.source_status, "Ready")
+        self.assertFalse(self.controller.enabled)
+
+    def test_emergency_stop_and_reset_cancel_channel_change_resume(self):
+        new_source, _ = self.change_channel_while_enabled()
+        status, _, body = self.request("POST", "/api/stop")
+        self.assertEqual(status, 200)
+        token = json.loads(body)["emergency_id"]
+        self.assertEqual(self.request("POST", "/api/rearm", {"emergency_id": token})[0], 200)
+        self.capture_new_channel(new_source)
+        self.assertEqual(self.controller.source_status, "Ready")
+        self.assertFalse(self.controller.enabled)
+
+    def test_disconnect_and_reconnect_cancel_channel_change_resume(self):
+        new_source, _ = self.change_channel_while_enabled()
+        self.controller.connection(False, "Disconnected")
+        self.controller.connection(True, "")
+        self.capture_new_channel(new_source)
+        self.assertEqual(self.controller.source_status, "Ready")
+        self.assertFalse(self.controller.enabled)
 
     def test_removing_source_disables_and_clears_pending_switch(self):
         self.ready_controller()
@@ -474,6 +529,25 @@ class HTTPIntegrationTests(unittest.TestCase):
         self.assertEqual(state["source_status"], "No input selected")
         self.assertIsNone(self.controller.pending_scene)
         self.assertIsNone(self.controller.pending_ended)
+
+    def test_save_replaces_live_cues_without_a_disable_enable_cycle(self):
+        self.ready_controller()
+        self.controller.obs = Mock()
+        self.controller.set_enabled(True)
+        before = self.controller.generation
+        config = {**self.controller.store.data, "wake_phrase": "studio",
+                  "mappings": [{"phrase": "close up", "scene": "Detail"}]}
+        status, _, body = self.request("POST", "/api/config", config)
+        self.assertEqual(status, 200)
+        state = json.loads(body)
+        self.assertTrue(state["enabled"])
+        with patch("director.time.monotonic", return_value=100), patch("director.threading.Timer"):
+            self.controller.process("studio close up", before, 99)
+            self.controller.process("director close up", state["generation"], 99)
+            self.controller.obs.send_request.assert_not_called()
+            self.controller.process("studio close up", state["generation"], 99)
+        self.controller.obs.send_request.assert_called_once()
+        self.assertEqual(self.controller.obs.send_request.call_args.args[1], {"sceneName": "Detail"})
 
     def test_saving_same_source_retains_readiness_and_invalidates_old_audio(self):
         self.ready_controller()

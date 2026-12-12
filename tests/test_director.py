@@ -277,6 +277,32 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.error, "socket closed")
         self.assertIsNone(self.controller.pending_scene)
 
+    def test_last_heard_reports_cooldown_without_switching_or_showing_stale_words(self):
+        self.controller.cooldown_until = 105
+        self.process("director desktop")
+        self.process("director camera", generation=self.controller.generation - 1)
+        self.assertEqual(self.controller.status()["transcript"], "director desktop")
+        self.controller.obs.send_request.assert_not_called()
+
+    def test_rejection_warning_clears_when_retry_is_confirmed(self):
+        self.process()
+        done = self.controller.obs.send_request.call_args.args[2]
+        done({"requestStatus": {"result": False, "comment": "Scene missing"}})
+        self.assertEqual(self.controller.status()["error"], "Scene missing")
+
+        self.now.return_value = 104
+        self.process()
+        self.assertEqual(self.controller.obs.send_request.call_count, 2)
+        done = self.controller.obs.send_request.call_args.args[2]
+        done({"requestStatus": {"result": True}})
+        self.assertEqual(self.controller.status()["error"], "Scene missing")
+
+        self.controller.event("CurrentProgramSceneChanged", {"sceneName": "Camera"})
+        state = self.controller.status()
+        self.assertEqual(state["scene"], "Camera")
+        self.assertEqual(state["last_event"], "OBS switched to Camera")
+        self.assertEqual(state["error"], "")
+
 
 class NativeEmergencyTests(unittest.TestCase):
     def test_only_matching_obs_ack_allows_reset(self):

@@ -103,8 +103,8 @@ function updateListeningControls() {
   const requireWake = $("require-wake-phrase").checked;
   $("wake-phrase").disabled = !configurationLoaded || saving || !requireWake;
   $("wake-help").textContent = requireWake
-    ? "Say the wake phrase followed by the exact trigger."
-    : "Say the trigger anywhere in a sentence. Keep talking after the cue. A single-word trigger can match an ordinary mention.";
+    ? "Single words work best with a wake phrase. Say “Director, guest” for the trigger “guest” with the default wake phrase."
+    : "Use at least two words, preferably three or more, like “our guest tonight”. A single word can switch scenes during ordinary conversation.";
   const obs = $("capture-mode").value === "obs";
   const selected = audioDevices.find(device => deviceKey(device) === deviceKey(chosenSource));
   $("capture-mode").disabled = !configurationLoaded || saving;
@@ -367,6 +367,7 @@ async function pollStatus() {
   const observedRevision = configRevision;
   try {
     const state = await api("/api/status");
+    if (observedRevision !== configRevision) return;
     collectionChanging = Boolean(state.collection_changing);
     const liveScenes = Array.isArray(state.scenes) ? state.scenes : null;
     sceneCollection = liveScenes && !collectionChanging ? state.scene_collection || null : null;
@@ -375,7 +376,7 @@ async function pollStatus() {
     updateSceneList(liveScenes, state.scene_list_status, sceneCollection ? state.scene_uuids || {} : {},
       !sceneCollection || sceneCollection === editingCollection);
     if (sync) syncMappings(sceneCollection, state.mappings);
-    enabled = Boolean(state.enabled);
+    enabled = Boolean(state.enabled || state.resuming);
     emergencyLatched = Boolean(state.emergency_latched);
     const emergencyPending = emergencyLatched && state.emergency_confirmed === false;
     emergencyId = state.emergency_id || null;
@@ -385,6 +386,7 @@ async function pollStatus() {
     $("enabled-description").textContent = emergencyPending ? "Voice paused. Waiting for OBS to confirm the emergency stop." :
       emergencyLatched ? "Emergency stop is active" :
       state.collection_changing ? "Wait for OBS to finish changing scene collections." :
+      state.resuming ? "Checking the new input. Switching will resume when audio is ready." :
       enabled ? "Listening for your voice triggers" : "Voice switching is paused";
     $("enable").textContent = emergencyLatched ? "Reset stop" : enabled ? "Disable" : "Enable";
     const ready = state.connected && !state.collection_changing && state.model_status === "Listening" && state.source_status === "Ready";
@@ -585,7 +587,7 @@ $("config-form").addEventListener("submit", async (event) => {
   const fields = settingsControls();
   fields.forEach((field) => { field.disabled = true; });
   try {
-    await api("/api/config", {
+    const applied = await api("/api/config", {
       mappings,
       scene_collection: editingCollection,
       cooldown_seconds: cooldown,
@@ -600,6 +602,8 @@ $("config-form").addEventListener("submit", async (event) => {
     mappingsDirty = false;
     savedMappings = mappings;
     configRevision += 1;
+    controllerGeneration = applied.generation;
+    $("cue-check-result").textContent = "";
     notice();
     $("save-state").textContent = "All changes saved";
     chosenSource = inputDevice;

@@ -490,7 +490,11 @@ class Controller:
         self.model_status = "Starting"
         self.last_event = "Automatic switching is disabled"
         self.latency_ms = None
-        self.error = ""
+        self.connection_error = ""
+        self.model_error = ""
+        self.transcription_error = ""
+        self.switch_error = ""
+        self.resume_until = 0.0
         self.override_until = 0.0
         self.cooldown_until = 0.0
         self.generation = 0
@@ -515,12 +519,28 @@ class Controller:
         self.emergency_confirmed = True
         self.obs = None
 
+    @property
+    def error(self):
+        settings_error = ("Could not save updated scene names. Check the settings folder before enabling."
+                          if self.unsaved_scene_names else "")
+        return self.connection_error or self.model_error or settings_error or self.transcription_error or self.switch_error
+
+    def resuming(self):
+        # Called under the controller lock. Never arm a microphone that comes
+        # online long after the operator saved the change.
+        if self.resume_until and time.monotonic() >= self.resume_until:
+            self.resume_until = 0.0
+            self.last_event = "Input restart timed out. Check the microphone and enable switching again."
+            self.diagnostics.record("Input", self.last_event)
+        return bool(self.resume_until)
+
     def set_enabled(self, enabled):
         with self.lock:
             if enabled and self.emergency_latched:
                 raise ValueError("Reset emergency stop before enabling")
             if enabled and self.collection_changing:
                 raise ValueError("Wait for OBS to finish changing scene collections")
+            self.resume_until = 0.0
             changed = self.enabled != enabled
             self.enabled = enabled
             self.generation += 1
@@ -580,8 +600,10 @@ class Controller:
 
     def connection(self, connected, error):
         with self.lock:
+            self.resume_until = 0.0
+            self.switch_error = ""
             self.connected = connected
-            self.error = error
+            self.connection_error = error
             self.scene_list_status = "Loading OBS scenes." if connected else "Connect to OBS to load scenes."
             self.scenes = None
             self.scene_collection = self.scene_uuid = None
@@ -676,7 +698,6 @@ class Controller:
             self.store.data = config
             self.unsaved_scene_names = True
             self.set_enabled(False)
-            self.error = "Could not save updated scene names. Check the settings folder before enabling."
 
     def update_scene_inventory(self, rows, collection):
         self.scene_collection = collection or None
@@ -707,6 +728,7 @@ class Controller:
         self.remember_scene_names(mappings)
 
     def operator_change(self, scene, observed_at):
+        self.resume_until = 0.0
         self.clear_pending()
         self.generation += 1
         duration = self.store.data["override_seconds"]
@@ -719,6 +741,7 @@ class Controller:
             return
         scene = self.pending_scene
         self.latency_ms = round((self.pending_observed_at - self.pending_ended) * 1000)
+        self.switch_error = ""
         self.last_event = f"OBS switched to {scene}"
         self.diagnostics.record("OBS", f"Program scene confirmed: {scene} ({self.latency_ms} ms).")
         self.clear_pending()
@@ -803,7 +826,7 @@ class Controller:
 
     def status(self):
         with self.lock:
-            return {"enabled": self.enabled, "connected": self.connected, "scene": self.scene,
+            return {"enabled": self.enabled, "resuming": self.resuming(), "connected": self.connected, "scene": self.scene,
                     "scenes": self.scenes, "scene_list_status": self.scene_list_status,
                     "scene_uuids": self.scene_uuids, "scene_collection": self.scene_collection,
                     "model_status": self.model_status, "last_event": self.last_event,
@@ -843,9 +866,13 @@ class Controller:
         with self.lock:
             now = time.monotonic()
             reason = self.invalid_audio_reason(generation, ended_at, now)
+            if not reason:
+                self.transcription_error = ""
+                # Last heard describes valid recognition, even if switching is on cooldown.
+                words = transcript if heard is None else heard
+                if words:
+                    self.transcript = words
             if not reason and heard is not None and not transcript:
-                if heard:
-                    self.transcript = heard
                 detail = ("No complete scene cue in the recognized words." if confident else
                           "Ignored uncertain speech while listening for a scene cue.")
                 self.diagnostics.record("Decision", detail, throttle=detail)
@@ -860,7 +887,6 @@ class Controller:
             if reason:
                 self.diagnostics.record("Decision", reason)
                 return
-            self.transcript = transcript if heard is None else heard
             if not confident:
                 self.last_event = "Ignored uncertain speech"
                 self.diagnostics.record("Decision", self.last_event)
@@ -910,7 +936,7 @@ class Controller:
                     if self.pending_observed_at is not None:
                         self.operator_change(scene, self.pending_observed_at)
                     self.set_enabled(False)
-                    self.error = "OBS did not confirm the scene change; automation disabled"
+                    self.switch_error = "OBS did not confirm the scene change; automation disabled"
                     self.diagnostics.record("OBS", f"Confirmation timed out for {scene}; switching paused.")
 
         def schedule_expiry(seconds):
@@ -944,8 +970,8 @@ class Controller:
                         self.operator_change(scene, self.pending_observed_at)
                     self.set_enabled(False)
                     self.last_event = "Invalid OBS response; automatic switching disabled"
-                    self.error = "OBS returned a malformed scene switch response"
-                    self.diagnostics.record("OBS", self.error)
+                    self.switch_error = "OBS returned a malformed scene switch response"
+                    self.diagnostics.record("OBS", self.switch_error)
                 elif not status["result"]:
                     if self.pending_observed_at is None:
                         self.clear_pending()
@@ -953,7 +979,7 @@ class Controller:
                     else:
                         self.operator_change(scene, self.pending_observed_at)
                     comment = status.get("comment")
-                    self.error = comment if isinstance(comment, str) and comment else "Unknown OBS error"
+                    self.switch_error = comment if isinstance(comment, str) and comment else "Unknown OBS error"
                     code = status.get("code")
                     self.diagnostics.record("OBS", f"Rejected scene {scene} (code {code if type(code) is int else 'unknown'}). See the dock error.")
                 else:
@@ -983,7 +1009,7 @@ class Controller:
                     if self.pending_observed_at is not None:
                         self.operator_change(scene, self.pending_observed_at)
                     self.set_enabled(False)
-                    self.error = str(exc)
+                    self.switch_error = str(exc)
                     self.last_event = "Scene switch failed; automatic switching disabled"
                     self.diagnostics.record("OBS", f"Scene request failed ({type(exc).__name__}); switching paused.")
 
@@ -1045,7 +1071,7 @@ class AudioEngine:
                         self.controller.last_signal = None
                         self.controller.rms_db = None
                         self.controller.model_status = "Ready"
-                        if self.controller.enabled:
+                        if self.controller.enabled or self.controller.resume_until:
                             self.controller.set_enabled(False)
                     if self.stop_event is not None:
                         self.stop_event.wait(2)
@@ -1055,7 +1081,7 @@ class AudioEngine:
             logging.exception("Audio engine stopped")
             with self.controller.lock:
                 self.controller.model_status = "Stopped"
-                self.controller.error = f"Audio/model error: {exc}"
+                self.controller.model_error = f"Audio/model error: {exc}"
                 self.controller.diagnostics.record("Model", f"Audio worker stopped ({type(exc).__name__}). See the dock error.")
                 self.controller.set_enabled(False)
 
@@ -1109,6 +1135,9 @@ class AudioEngine:
                     self.controller.source_status = "Ready"
                     self.controller.microphone_access_needed = False
                     self.controller.model_status = "Listening"
+                    if (self.controller.resuming() and self.controller.connected
+                            and not self.controller.emergency_latched and not self.controller.collection_changing):
+                        self.controller.set_enabled(True)
                     name = getattr(stream, "name", None) or self.controller.inputs.rows.get(source.get("uuid"), {}).get("name", source["name"])
                     self.controller.capture_detail = f'{stream.route} · {stream.rate} Hz · {name}'
                     self.controller.rms_db = round(20 * math.log10(max(rms, 0.00001)), 1)
@@ -1279,7 +1308,9 @@ class AudioEngine:
                 self.controller.process(text, generation, ended, confident)
             except Exception as exc:
                 with self.controller.lock:
-                    self.controller.error = f"Transcription error: {exc}"
+                    if generation != self.controller.generation:
+                        continue
+                    self.controller.transcription_error = f"Transcription error: {exc}"
                     self.controller.diagnostics.record("Speech", f"Recognition failed ({type(exc).__name__}). See the dock error.")
             finally:
                 del audio, job
@@ -1480,12 +1511,17 @@ def make_handler(controller, port, token, stop_event=None):
                     elif path == "/api/config":
                         previous_source = controller.store.data["input_device"]
                         controller.save_config(data)
-                        controller.generation += 1
+                        controller.invalidate_audio()
                         config = controller.store.data
                         mode = "Wake phrase required." if config["require_wake_phrase"] else "Listen for cues in ongoing speech."
                         controller.diagnostics.record("Settings", f'Saved {len(config["mappings"])} trigger mapping(s). {mode}')
-                        if previous_source != controller.store.data["input_device"]:
+                        source = config["input_device"]
+                        if previous_source != source or (source and controller.source_status != "Ready"):
+                            resume = (source is not None and not controller.pending_dispatched
+                                      and (controller.enabled or controller.resuming()))
                             controller.set_enabled(False)
+                            if resume:
+                                controller.resume_until = time.monotonic() + 5.0
                             controller.audio_epoch += 1
                             controller.capture_detail = ""
                             controller.last_signal = None
@@ -1494,7 +1530,8 @@ def make_handler(controller, port, token, stop_event=None):
                             controller.microphone_access_needed = False
                             if controller.model_status == "Listening":
                                 controller.model_status = "Ready"
-                            controller.last_event = "Settings saved; automation disabled while changing input"
+                            controller.last_event = ("Settings saved. Waiting for fresh audio to resume switching."
+                                                     if resume else "Settings saved. Voice switching is paused.")
                         else:
                             controller.last_event = "Settings saved"
                     elif path == "/api/enabled":

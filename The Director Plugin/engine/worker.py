@@ -213,9 +213,6 @@ def serve(control):
 
     threading.Thread(target=write, daemon=True).start()
     store = PluginConfig(profile / "config.json", send)
-    previous = director.DATA_ROOT / "config.json"
-    if not store.path.exists() and previous.is_file():
-        store.save(director.ConfigStore(previous).data)
     director.DATA_ROOT = profile
     BridgePackets.PIPE = init["pipe"]
     BridgePackets.SETUP_HINT = "The native OBS audio connection is unavailable. Check the selected source and restart Director in the dock"
