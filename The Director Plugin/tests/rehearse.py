@@ -85,7 +85,8 @@ def legacy_engine(root):
 
 
 def prepare(root, obs, archive, driver, wav, direct, media, workflow=None, *, legacy_layout=False):
-    ignored = shutil.ignore_patterns("*.pdb")
+    # An existing MSI installation would shadow the staged engine in the legacy layout.
+    ignored = shutil.ignore_patterns("*.pdb", "the-director")
     for path in ("bin/64bit", "data", "core/obs-browser", "core/obs-transitions", "core/image-source",
                  "core/obs-outputs", "core/rtmp-services", "core/obs-x264", "core/obs-ffmpeg"):
         shutil.copytree(obs / path, root / path, ignore=ignored)
@@ -103,6 +104,8 @@ def prepare(root, obs, archive, driver, wav, direct, media, workflow=None, *, le
         shutil.move(engine.parents[1] / "the-director.dll", plugin_bin)
         legacy_data = legacy_engine(root).parent
         legacy_data.parent.mkdir(parents=True, exist_ok=True)
+        if legacy_data.exists():
+            raise RuntimeError("The rehearsal must start without an installed Director data directory")
         shutil.move(engine.parent, legacy_data)
         engine = legacy_engine(root)
     if direct:
@@ -239,6 +242,20 @@ def exercise(root, proc, direct, workflow=None, *, legacy_layout=False):
     ids = [row["endpoint_id"] for row in hardware["devices"] if row["hostapi"] == "Windows WASAPI"]
     assert len(set(ids)) == len(ids) == len(hardware["devices"])
     print("Direct endpoint picker:", len(ids), "unique endpoint(s).", flush=True)
+    if direct:
+        # Change the label to reopen the same synthetic endpoint without hardware.
+        cfg = call("config")
+        cfg["require_wake_phrase"] = True
+        updated = call("config", cfg)
+        assert updated["enabled"] and not updated["resuming"]
+        assert not call("voice-cue-check", {"phrase": "our guest tonight"})["scene"]
+        assert call("voice-cue-check", {"phrase": "director our guest tonight"})["scene"] == "Rehearsal Guest"
+        cfg["require_wake_phrase"] = False
+        cfg["input_device"]["name"] = "Synthetic endpoint re-open"
+        updated = call("config", cfg)
+        assert updated["resuming"] and not updated["enabled"]
+        until(lambda: (s := status())["enabled"] and s["source_status"] == "Ready", 7, "automatic input restart")
+        print("Confirmed live wake change and re-opened the synthetic input without Enable.", flush=True)
     if (root / "program-gates.only").exists():
         exercise_program_gates(root, proc, call, status, until)
         return
@@ -318,7 +335,7 @@ def exercise(root, proc, direct, workflow=None, *, legacy_layout=False):
     assert code.value == 0, hex(code.value)
 
 
-def exercise_program_gates(root, proc, post, status, until):
+def exercise_program_gates(root, proc, call, status, until):
     (root / "start-clip").touch()
     until(lambda: (root / "clip-ended-during-fade").is_file(), 12, "the short OBS clip ending during the incoming Fade")
     assert status()["scene"] == "Rehearsal Intro", "The unsettled clip was published as Program"
